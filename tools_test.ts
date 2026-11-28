@@ -27,8 +27,11 @@ const make = (
   info = new Map<string, SessionInfo>(),
   procs = new Map<string, Procs>(),
 ) => {
+  // publish rewrites prError, so read the fixture's value once
+  const prErrors = new Map(repos.map((r) => [r.path, r.prError ?? null]));
   const store = createStore({
     prFor: (_r, w) => w.pr,
+    prError: (p) => prErrors.get(p) ?? null,
     ticket: (_r, w) => w.ticket,
     procs: () => procs,
     prListed: () => true,
@@ -511,6 +514,20 @@ Deno.test("wait returns [] on timeout; timeout=0 is a single check", async () =>
   const p = t.callTool("wait", { wt: "feat", for: "act", timeout: "5" });
   await time.tickAsync(5000);
   assertEquals(await p, []);
+});
+
+Deno.test("wait returns a repo-wide gh-error to a worktree in that repo", async () => {
+  const w = worktree({ path: "/r/forest-feat", branch: "feat", pr: openPr() });
+  const t = make([
+    mkRepo({ worktrees: [w], prError: "HTTP 401: Bad credentials" }),
+  ]);
+  assertEquals(
+    ((await t.callTool("wait", { wt: "feat", for: "act", timeout: "0" })) as {
+      key: string;
+      body: string;
+    }[]).map((d) => [d.key, d.body]),
+    [["gh-error:/r/forest", "HTTP 401: Bad credentials"]],
+  );
 });
 
 Deno.test("wait refuses unknown kinds", async () => {
