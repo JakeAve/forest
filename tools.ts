@@ -254,7 +254,7 @@ export function createTools(deps: {
     },
     wait: {
       desc:
-        "Block until a worktree has any of the given event kinds active, or timeout seconds pass (default 600, max 3600). for is comma-separated kinds or groups (act, move, life, clean). Returns the matching events, [] on timeout. An event already active returns at once; pass its key back in seen (comma-separated) to wait for the next one, and a seen key counts again once it clears. Edge-only kinds (dequeued, wt-removed, server-died, wt-added, branch-switched, automerge-changed) return only when they happen during the wait. If the call fails because forest restarted, call again with the same seen; edge-only kinds from the gap are not replayed.",
+        "Block until a worktree has any of the given event kinds active, or timeout seconds pass (default 600, max 3600). for is comma-separated kinds or groups (act, move, life, clean). Returns the matching events, [] on timeout. A repo-wide event (gh-error) counts for every worktree in its repo. An event already active returns at once; pass its key back in seen (comma-separated) to wait for the next one, and a seen key counts again once it clears. Edge-only kinds (dequeued, wt-removed, server-died, wt-added, branch-switched, automerge-changed) return only when they happen during the wait. If the call fails because forest restarted, call again with the same seen; edge-only kinds from the gap are not replayed.",
       input: {
         wt: z.string(),
         for: z.string(),
@@ -276,7 +276,13 @@ export function createTools(deps: {
           for (const k of ks) want.add(k);
         }
         const seen = new Set(a.seen ? String(a.seen).split(",") : []);
-        const mine = (d: Draft) => d.wt === w.path && want.has(d.kind);
+        // a repo-wide event (gh-error) is every worktree's in that repo
+        const repo = [...repoByPath.values()].find((r) =>
+          r.worktrees.some((x) => x.path === w.path)
+        )?.path;
+        const mine = (d: Draft) =>
+          want.has(d.kind) &&
+          (d.wt === w.path || (d.wt === null && d.repo === repo));
         let prev = facts();
         const match = (f: Facts) => {
           const live = [...f.active.values()].filter((d) =>
