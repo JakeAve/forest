@@ -122,13 +122,21 @@ async function restoreUrl() {
   nav.base = initialParams.get("base") === "head" ? "head" : "branch";
   nav.explore = initialParams.get("tree") === "1";
   nav.sel = wt;
-  nav.file = initialParams.get("file") || null;
-  if (nav.explore) {
-    reveal(nav.file);
-    loadTree().then(() => scrollRow(nav.file));
-  }
+  const file = initialParams.get("file") || null;
+  nav.file = file;
   nav.pendingLine = line;
-  loadFiles();
+  if (!nav.explore) {
+    await loadFiles();
+    // A file outside the changed list (unchanged, ignored) opens in the tree.
+    if (!file || nav.sel !== wt || nav.files.some((f) => f.path === file)) {
+      return;
+    }
+    nav.explore = true;
+    nav.file = file;
+    nav.pendingLine = line;
+  } else loadFiles();
+  reveal(file);
+  loadTree().then(() => scrollRow(file));
 }
 
 export function urlQuery() {
