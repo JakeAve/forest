@@ -26,12 +26,14 @@ deno task setup                # git hooks run check + test on commit/push
 ## Workflow
 
 - Using forest and developing it are different jobs. Using it means the main
-  checkout: Jake's `forest` shell function serves it (`:38471` API and MCP,
-  `:38472` vite) and fast-forwards `main` every minute, so a merged PR is live
-  within a minute. If it's down, start it only as the global `forest` skill says
-  (`forest` in a Terminal window). Developing it means a worktree: never edit,
-  branch or run a dev server in the main checkout, and never kill the processes
-  on `:38471`/`:38472`.
+  checkout: Jake's `forest` shell function serves it (`:38471` API and MCP). If
+  it's down, start it only as the global `forest` skill says (`forest` in a
+  Terminal window). Developing it means a worktree: never edit, branch or run a
+  dev server in the main checkout, and never kill the processes on
+  `:38471`/`:38472`.
+- After a PR merges (including at the end of full-send), run the
+  `update-live-forest` skill (`.claude/skills/update-live-forest/SKILL.md`).
+  Nothing else updates the running forest.
 - Work in `.worktrees/<slug>` off `origin/main`. Preview UI changes with the
   `forest-preview` launch config (vite on `:38473`, proxying to the live API).
   Server changes aren't visible until merged; cover them with tests.
