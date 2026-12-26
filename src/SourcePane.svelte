@@ -115,12 +115,23 @@ $effect(() => {
   const q = `wt=${encodeURIComponent(nav.sel)}&path=${
     encodeURIComponent(nav.file)
   }`;
-  fetch(`/api/file?${q}&base=${nav.base}`).then((r) => r.json()).then((d) => {
-    const raw = d.work ?? d.base ?? "";
-    const next = nav.isMd ? mdDoc(raw) : raw;
-    if (next !== previewSrc) previewReady = false;
-    previewSrc = next;
-  });
+  const url = rawSrc, md = nav.isMd;
+  let stale = false;
+  fetch(`/api/file?${q}&base=${nav.base}`).then((r) => r.json()).then(
+    async (d) => {
+      // /api/file holds back text over 1 MB; a preview needs all of it
+      const raw = d.large
+        ? new TextDecoder(d.encoding).decode(
+          await (await fetch(url)).arrayBuffer(),
+        )
+        : d.work ?? d.base ?? "";
+      if (stale) return;
+      const next = md ? mdDoc(raw) : raw;
+      if (next !== previewSrc) previewReady = false;
+      previewSrc = next;
+    },
+  );
+  return () => (stale = true);
 });
 
 export function focusFind() {
