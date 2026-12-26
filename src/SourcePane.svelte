@@ -122,7 +122,7 @@ $effect(() => {
       // /api/file holds back text over 1 MB; a preview needs all of it
       const raw = d.large
         ? new TextDecoder(d.encoding).decode(
-          await (await fetch(url)).arrayBuffer(),
+          await (await fetch(url, { cache: "no-store" })).arrayBuffer(),
         )
         : d.work ?? d.base ?? "";
       if (stale) return;
