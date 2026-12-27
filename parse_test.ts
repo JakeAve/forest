@@ -10,6 +10,7 @@ import {
   bucketSummary,
   byteChar,
   byteClass,
+  changedWts,
   ciSince,
   ciSummary,
   clampMenu,
@@ -2062,4 +2063,23 @@ Deno.test("colTemplate and colsMin stretch the lead or a trailing track", () => 
     colsMin([branch, age], branch, { branch: "10rem" }),
     "calc(3.75rem + 1.5rem + 10rem + 2rem)",
   );
+});
+
+Deno.test("changedWts reports only the rows that moved since the last snapshot", () => {
+  const row = (path: string, o = {}) => ({
+    path,
+    head: "a",
+    dirty: 1,
+    staged: 0,
+    ahead: 0,
+    lastActivity: 1,
+    ...o,
+  });
+  const first = [row("/a"), row("/b")];
+  assertEquals(changedWts([], first), new Set());
+  const second = [row("/a", { staged: 1 }), row("/b")];
+  assertEquals(changedWts(first, second), new Set(["/a"]));
+  // /a changed before, but not in this snapshot
+  const third = [second[0], row("/b", { head: "b" }), row("/c")];
+  assertEquals(changedWts(second, third), new Set(["/b", "/c"]));
 });

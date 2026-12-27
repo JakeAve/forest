@@ -23,7 +23,14 @@ import {
 } from "./prefs.svelte.js";
 import { applyTheme, loadThemes, ui } from "./ui.svelte.js";
 import { applyRows, rows } from "./rows.svelte.js";
-import { nav, onFs, onReady, onRows, urlQuery } from "./nav.svelte.js";
+import {
+  nav,
+  onFs,
+  onReady,
+  onReconnect,
+  onRows,
+  urlQuery,
+} from "./nav.svelte.js";
 import { loadAgents } from "./agents.svelte.js";
 import { cmds, kbdOf, loadPalTree, runKey } from "./commands.svelte.js";
 
@@ -53,7 +60,10 @@ $effect(() => () => document.removeEventListener("visibilitychange", onVis));
 $effect(() => {
   if (hidden) return;
   const es = new EventSource("/api/events");
-  es.onopen = () => notify?.refresh();
+  es.onopen = () => {
+    notify?.refresh();
+    onReconnect();
+  };
   es.addEventListener("notify", (e) => notify?.push(JSON.parse(e.data)));
   es.addEventListener("fs", (e) => onFs(JSON.parse(e.data)));
   es.addEventListener("status", (e) => {

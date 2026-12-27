@@ -1,5 +1,5 @@
 import { matchWt } from "./filter.js";
-import { orderWts, prOffSummary, removeSummary } from "../parse.ts";
+import { changedWts, orderWts, prOffSummary, removeSummary } from "../parse.ts";
 import { prefs, saveLayout } from "./prefs.svelte.js";
 import { act, errBanner, ui } from "./ui.svelte.js";
 
@@ -65,7 +65,6 @@ class Rows {
 }
 export const rows = new Rows();
 
-const sig = (w) => `${w.head}:${w.dirty}:${w.lastActivity}`;
 export const match = (r, w) =>
   matchWt(
     { q: rows.q, dirtyOnly: rows.dirtyOnly, runningOnly: rows.runningOnly },
@@ -76,21 +75,17 @@ export const repoOf = (w) => rows.repos.find((r) => r.name === w.repo);
 export const isClosed = (k) => prefs.closed[k] ?? k === "__all";
 export const isOpen = (k) => rows.filtering || !isClosed(k);
 
-/** Takes an SSE snapshot; returns the previous rows' signatures by path. */
+/** Takes an SSE snapshot; returns the paths of the rows it changed. */
 export function applyRows(next) {
-  const prev = new Map(rows.allWts.map((w) => [w.path, sig(w)]));
-  for (const w of next.flatMap((r) => r.worktrees)) {
-    if (prev.size && prev.get(w.path) !== sig(w)) {
-      rows.touched[w.path] = Date.now();
-    }
-  }
+  const changed = changedWts(rows.allWts, next.flatMap((r) => r.worktrees));
+  for (const p of changed) rows.touched[p] = Date.now();
   rows.repos = next;
   for (const p of Object.keys(rows.checked)) {
     if (!next.some((r) => r.worktrees.some((w) => w.path === p))) {
       delete rows.checked[p];
     }
   }
-  return prev;
+  return changed;
 }
 
 export function toggleAllShown() {

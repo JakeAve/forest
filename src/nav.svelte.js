@@ -61,6 +61,7 @@ class Nav {
 export const nav = new Nav();
 
 let restored = false;
+let missed = false; // the event stream was down, so fs events may be lost
 let markBooted;
 const booted = new Promise((r) => (markBooted = r));
 
@@ -79,18 +80,22 @@ export function onReady() {
   }
 }
 
+export const onReconnect = () => (missed = true);
+
 /** Takes what `applyRows` returned. */
-export function onRows(prev) {
+export function onRows(changed) {
+  const reload = missed;
+  missed = false;
   if (!restored) {
     restored = true;
-    restoreUrl();
+    return void restoreUrl();
   }
   const { sel } = nav;
   if (sel && !nav.loose && !rows.allWts.some((w) => w.path === sel)) {
     nav.sel = null;
     nav.file = null;
     nav.files = [];
-  } else if (sel && rows.touched[sel] && prev.get(sel) !== undefined) {
+  } else if (sel && !nav.loose && (reload || changed.has(sel))) {
     loadFiles();
     if (nav.explore) loadTree();
     nav.diffTick++;
@@ -180,32 +185,39 @@ export async function loadTree() {
   const t = await (await fetch(`/api/tree?wt=${encodeURIComponent(wt)}`))
     .json();
   if (nav.sel !== wt) return;
-  nav.tree = t.files;
-  nav.treeDirs = t.dirs;
-  nav.treeIgnored = t.ignored;
-  nav.loadedDirs = {};
-  nav.treeOf = wt;
-  await loadOpenDirs();
+  // Filled off screen and swapped in whole: rows that vanish while their folder
+  // reloads would move the scroll position.
+  const next = {
+    tree: t.files,
+    treeDirs: t.dirs,
+    treeIgnored: t.ignored,
+    loadedDirs: {},
+    treeOf: wt,
+  };
+  await loadOpenDirs(next);
+  if (nav.sel !== wt) return;
+  Object.assign(nav, next);
+  await loadOpenDirs(); // folders opened during the load
 }
 
-export async function loadOpenDirs() {
+export async function loadOpenDirs(into = nav) {
   for (;;) {
-    const todo = nav.treeDirs.filter((d) =>
-      nav.openDirs[d] && !nav.loadedDirs[d]
+    const todo = into.treeDirs.filter((d) =>
+      nav.openDirs[d] && !into.loadedDirs[d]
     );
     if (!todo.length) return;
-    await Promise.all(todo.map(loadDir));
+    await Promise.all(todo.map((d) => loadDir(d, into)));
   }
 }
 
-async function loadDir(dir) {
+async function loadDir(dir, into) {
   const wt = nav.sel;
-  nav.loadedDirs[dir] = true;
+  into.loadedDirs[dir] = true;
   const q = `wt=${encodeURIComponent(wt)}&dir=${encodeURIComponent(dir)}`;
   const t = await (await fetch(`/api/tree?${q}`)).json().catch(() => ({}));
   if (nav.sel !== wt || !t.files) return;
-  nav.tree = [...new Set([...nav.tree, ...t.files])];
-  nav.treeDirs = [...new Set([...nav.treeDirs, ...t.dirs])];
+  into.tree = [...new Set([...into.tree, ...t.files])];
+  into.treeDirs = [...new Set([...into.treeDirs, ...t.dirs])];
 }
 
 export function reveal(path) {
