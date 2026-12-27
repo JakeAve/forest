@@ -2071,7 +2071,9 @@ Deno.test("changedWts reports only the rows that moved since the last snapshot",
     head: "a",
     dirty: 1,
     staged: 0,
+    modified: 1,
     ahead: 0,
+    aheadMain: 0,
     lastActivity: 1,
     ...o,
   });
@@ -2082,4 +2084,9 @@ Deno.test("changedWts reports only the rows that moved since the last snapshot",
   // /a changed before, but not in this snapshot
   const third = [second[0], row("/b", { head: "b" }), row("/c")];
   assertEquals(changedWts(second, third), new Set(["/b", "/c"]));
+  // staging the rest of a partly staged file moves only `modified`
+  assertEquals(
+    changedWts(first, [row("/a", { modified: 0 }), row("/b")]),
+    new Set(["/a"]),
+  );
 });

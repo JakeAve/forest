@@ -1397,7 +1397,9 @@ type RowState = {
   head: string;
   dirty: number;
   staged: number;
+  modified: number;
   ahead: number | null;
+  aheadMain: number | null;
   lastActivity: number;
 };
 
@@ -1405,7 +1407,15 @@ type RowState = {
 export function changedWts(prev: RowState[], next: RowState[]): Set<string> {
   if (!prev.length) return new Set();
   const sig = (w: RowState) =>
-    [w.head, w.dirty, w.staged, w.ahead, w.lastActivity].join(":");
+    [
+      w.head,
+      w.dirty,
+      w.staged,
+      w.modified,
+      w.ahead,
+      w.aheadMain,
+      w.lastActivity,
+    ].join(":");
   const was = new Map(prev.map((w) => [w.path, sig(w)]));
   return new Set(
     next.filter((w) => was.get(w.path) !== sig(w)).map((w) => w.path),

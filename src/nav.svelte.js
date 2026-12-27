@@ -211,11 +211,11 @@ export async function loadOpenDirs(into = nav) {
 }
 
 async function loadDir(dir, into) {
-  const wt = nav.sel;
+  const wt = into.treeOf;
   into.loadedDirs[dir] = true;
   const q = `wt=${encodeURIComponent(wt)}&dir=${encodeURIComponent(dir)}`;
   const t = await (await fetch(`/api/tree?${q}`)).json().catch(() => ({}));
-  if (nav.sel !== wt || !t.files) return;
+  if (into.treeOf !== wt || !t.files) return;
   into.tree = [...new Set([...into.tree, ...t.files])];
   into.treeDirs = [...new Set([...into.treeDirs, ...t.dirs])];
 }
