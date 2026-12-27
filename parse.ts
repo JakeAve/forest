@@ -1392,6 +1392,36 @@ export function parseIgnored(
 export const isIgnoredPath = (path: string, ignored: string[]) =>
   ignored.some((i) => path === i || path.startsWith(i + "/"));
 
+type RowState = {
+  path: string;
+  head: string;
+  dirty: number;
+  staged: number;
+  modified: number;
+  ahead: number | null;
+  aheadMain: number | null;
+  lastActivity: number;
+};
+
+/** Paths of the rows that are new or whose git state moved since the previous snapshot. The first snapshot changes nothing. */
+export function changedWts(prev: RowState[], next: RowState[]): Set<string> {
+  if (!prev.length) return new Set();
+  const sig = (w: RowState) =>
+    [
+      w.head,
+      w.dirty,
+      w.staged,
+      w.modified,
+      w.ahead,
+      w.aheadMain,
+      w.lastActivity,
+    ].join(":");
+  const was = new Map(prev.map((w) => [w.path, sig(w)]));
+  return new Set(
+    next.filter((w) => was.get(w.path) !== sig(w)).map((w) => w.path),
+  );
+}
+
 /** Every ancestor folder of the given paths, for marking folders that hold changes. */
 export function ancestorDirs(paths: string[]): Set<string> {
   const dirs = new Set<string>();
